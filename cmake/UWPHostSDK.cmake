@@ -73,6 +73,7 @@ ExternalProject_Add(
         -DCMAKE_BUILD_TYPE=Release
         -DCMAKE_INSTALL_PREFIX=${UWP_HOST_SDK_INSTALL_DIR}
         -DBUILD_TESTING=FALSE
+        -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
         "-DCMAKE_CXX_FLAGS:STRING=-include algorithm -include chrono"
 )
 ExternalProject_Add_StepTargets(cppwinrt install)
@@ -112,6 +113,7 @@ else()
             -DMSIX_SAMPLES=FALSE
             -DMSIX_TESTS=FALSE
             -DUSE_VALIDATION_PARSER=TRUE
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
         INSTALL_COMMAND
             ${CMAKE_COMMAND} -E copy_if_different
             "<BINARY_DIR>/bin/makemsix"
@@ -135,6 +137,7 @@ else()
             -DCMAKE_C_COMPILER=${UWP_HOST_CLANG_EXECUTABLE}
             -DCMAKE_CXX_COMPILER=${UWP_HOST_CLANGXX_EXECUTABLE}
             -DCMAKE_CXX_FLAGS=-stdlib=libc++
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
             -DCMAKE_INSTALL_PREFIX=${UWP_HOST_SDK_INSTALL_DIR}
             -DBUILD_TESTING=FALSE
     )
@@ -152,6 +155,7 @@ ExternalProject_Add(
     USES_TERMINAL_INSTALL TRUE
     CMAKE_ARGS
         -DCMAKE_BUILD_TYPE=Release
+        -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
         -DCMAKE_INSTALL_PREFIX=${UWP_HOST_SDK_INSTALL_DIR}
 )
 ExternalProject_Add_StepTargets(ccky install)
