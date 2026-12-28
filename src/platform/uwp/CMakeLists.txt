@@ -12,6 +12,29 @@ set(
 
 set(TAILGATE_UWP_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(TAILGATE_UWP_MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/AppxManifest.xml")
+
+# Fall back to the bundled self-signed certificate when the configured signing
+# certificate is missing or an empty file (e.g. CI without signing secrets).
+set(_tailgate_uwp_cert "${TAILGATE_UWP_APPX_CERTIFICATE}")
+if(NOT IS_ABSOLUTE "${_tailgate_uwp_cert}")
+    cmake_path(
+        ABSOLUTE_PATH _tailgate_uwp_cert
+        BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        NORMALIZE
+    )
+endif()
+if(NOT EXISTS "${_tailgate_uwp_cert}")
+    set(_tailgate_uwp_cert_size 0)
+else()
+    file(SIZE "${_tailgate_uwp_cert}" _tailgate_uwp_cert_size)
+endif()
+if(_tailgate_uwp_cert_size EQUAL 0)
+    message(STATUS "UWP signing certificate missing or empty; using bundled Tailgate.pfx")
+    set(TAILGATE_UWP_APPX_NAME "Tailgate")
+    set(TAILGATE_UWP_APPX_PUBLISHER "CN=Tailgate")
+    set(TAILGATE_UWP_APPX_CERTIFICATE "${CMAKE_CURRENT_SOURCE_DIR}/Tailgate.pfx")
+endif()
+
 configure_file(AppxManifest.in "${TAILGATE_UWP_MANIFEST}" @ONLY)
 
 add_subdirectory(strings)
