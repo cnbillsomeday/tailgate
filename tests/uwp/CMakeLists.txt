@@ -117,6 +117,18 @@ endfunction()
 tailgate_uwp_tests_are_deployable(TAILGATE_UWP_TESTS_DEPLOYABLE)
 if(TAILGATE_UWP_TESTS_DEPLOYABLE)
     find_program(TAILGATE_UWP_POWERSHELL_EXECUTABLE NAMES powershell.exe REQUIRED)
+    add_test(
+        NAME appx_sideload_smoke
+        COMMAND
+            ${TAILGATE_UWP_POWERSHELL_EXECUTABLE}
+            -NoProfile
+            -NonInteractive
+            -ExecutionPolicy Bypass
+            -File "${CMAKE_CURRENT_SOURCE_DIR}/SideloadSmoke.ps1"
+            -PackagePath "${CMAKE_BINARY_DIR}/src/platform/uwp/Tailgate.appx"
+            -CertificatePath "${CMAKE_BINARY_DIR}/src/platform/uwp/Tailgate.cer"
+    )
+    set_tests_properties(appx_sideload_smoke PROPERTIES RUN_SERIAL TRUE)
     set(
         TAILGATE_UWP_TEST_MANIFEST_STAGED
         "${CMAKE_CURRENT_BINARY_DIR}/Tailgate.Tests-appx/AppxManifest.xml"
