@@ -6,7 +6,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $PSModulePath = $env:PSModulePath
-Import-Module Appx -UseWindowsPowerShell -ErrorAction SilentlyContinue | Out-Null
 Write-Output "Installing certificate to TrustedPeople..."
 try {
     Import-Certificate -FilePath $CertificatePath -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' -ErrorAction Stop | Out-Null
@@ -19,7 +18,7 @@ Write-Output "Imported to CurrentUser\TrustedPeople"
 
 Write-Output "Adding AppxPackage from $PackagePath ..."
 try {
-    Add-AppxPackage -Path $PackagePath -ForceApplicationShutdown -ErrorAction Stop
+    Add-AppxPackage -Path $PackagePath -ErrorAction Stop
 } catch {
     Write-Output ("INSTALL FAILED: " + ($_ | Format-List * -Force | Out-String))
     throw
