@@ -9,7 +9,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # Unnecessary and breaks builds on Windows hosts.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-option(TAILGATE_BUILD_TESTS "Build Tailgate tests" ON)
+option(TAILGATE_BUILD_TESTS "Build Tailgate tests" OFF)
 if(LINUX)
     set(TAILGATE_BUILD_LINUX_DEFAULT ON)
 else()

@@ -85,3 +85,29 @@ uwp_add_appx(
 )
 
 uwp_install_appx(Tailgate)
+
+# Native Windows host smoke test: install the signed appx with its certificate and remove it.
+if(CMAKE_HOST_WIN32)
+    string(TOLOWER "${CMAKE_HOST_SYSTEM_PROCESSOR}" _tg_host_proc)
+    set(_tg_smoke FALSE)
+    if(UWP_APPX_ARCH STREQUAL "x64" AND _tg_host_proc MATCHES "amd64|x86_64")
+        set(_tg_smoke TRUE)
+    elseif(UWP_APPX_ARCH STREQUAL "x86" AND _tg_host_proc MATCHES "amd64|x86_64|x86|i686")
+        set(_tg_smoke TRUE)
+    elseif(UWP_APPX_ARCH STREQUAL "arm64" AND _tg_host_proc MATCHES "arm64|aarch64")
+        set(_tg_smoke TRUE)
+    endif()
+    if(_tg_smoke)
+        add_custom_target(
+            tailgate_sideload_smoke
+            ALL
+            COMMAND
+                powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass
+                -File "${PROJECT_SOURCE_DIR}/tests/uwp/SideloadSmoke.ps1"
+                -PackagePath "${CMAKE_CURRENT_BINARY_DIR}/Tailgate.appx"
+                -CertificatePath "${CMAKE_CURRENT_BINARY_DIR}/Tailgate.cer"
+            DEPENDS Tailgate-appx
+            USES_TERMINAL
+        )
+    endif()
+endif()
