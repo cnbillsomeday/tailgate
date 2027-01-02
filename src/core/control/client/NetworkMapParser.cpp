@@ -127,6 +127,10 @@ std::pair<std::string, int> StunEndpoint(const nlohmann::json& region)
 std::vector<std::string> DnsResolvers(const nlohmann::json& dns)
 {
     std::vector<std::string> result;
+    if (!dns.contains("Routes") || !dns.at("Routes").is_object())
+    {
+        return result;
+    }
     for (const auto& [domain, route] : dns.at("Routes").items())
     {
         (void)domain;
@@ -453,9 +457,20 @@ PeerConfig Peer(const nlohmann::json& node,
     const std::size_t colon = derp.rfind(':');
     if (colon != std::string::npos)
     {
-        peer.DerpRegion(std::stoi(derp.substr(colon + 1)));
-        ApplyDerpMetadata(peer, regions);
+        try
+        {
+            peer.DerpRegion(std::stoi(derp.substr(colon + 1)));
+        }
+        catch (...)
+        {
+        }
     }
+    const int homeDerp = node.value("HomeDERP", 0);
+    if (homeDerp != 0)
+    {
+        peer.DerpRegion(homeDerp);
+    }
+    ApplyDerpMetadata(peer, regions);
     std::vector<std::string> endpoints;
     for (const std::string& endpoint : StringArray(node, "Endpoints"))
     {
@@ -528,10 +543,13 @@ void ApplyDnsConfig(NetworkConfig& config, const nlohmann::json& dns)
     }
     config.DnsDefaultResolvers(std::move(defaultResolvers));
     std::vector<NetworkConfig::DnsRoute> routes;
-    for (const auto& [suffix, resolvers] : dns.at("Routes").items())
+    if (dns.contains("Routes") && dns.at("Routes").is_object())
     {
-        routes.push_back(
-            NetworkConfig::DnsRoute{.Suffix = suffix, .Resolvers = ResolverArray(resolvers)});
+        for (const auto& [suffix, resolvers] : dns.at("Routes").items())
+        {
+            routes.push_back(
+                NetworkConfig::DnsRoute{.Suffix = suffix, .Resolvers = ResolverArray(resolvers)});
+        }
     }
     config.DnsRoutes(std::move(routes));
 }
@@ -588,7 +606,31 @@ NetworkConfig NetworkMapParser::Parse(const std::string& text)
     }
     if (result.DnsResolver().empty())
     {
-        throw std::runtime_error("Network map did not provide a reachable IPv4 DNS resolver.");
+        // Fallback to the local MagicDNS address when no split-DNS route targets a peer prefix.
+        result.DnsResolver("100.100.100.100");
+    }
+    if (result.DerpRegion() == 0)
+    {
+        int selfRegion = node.value("HomeDERP", 0);
+        if (selfRegion == 0)
+        {
+            const std::string selfDerp = node.value("DERP", "");
+            const std::size_t selfColon = selfDerp.rfind(':');
+            if (selfColon != std::string::npos)
+            {
+                try
+                {
+                    selfRegion = std::stoi(selfDerp.substr(selfColon + 1));
+                }
+                catch (...)
+                {
+                }
+            }
+        }
+        if (selfRegion != 0)
+        {
+            result.DerpRegion(selfRegion);
+        }
     }
     if (result.DerpRegion() == 0)
     {
@@ -598,14 +640,23 @@ NetworkConfig NetworkMapParser::Parse(const std::string& text)
                                        {
                                            return value.DerpRegion() != 0;
                                        });
-        if (peer == result.Peers().end())
+        if (peer != result.Peers().end())
         {
-            throw std::runtime_error("Network map did not provide a DERP region.");
+            result.DerpRegion(peer->DerpRegion());
         }
-        result.DerpRegion(peer->DerpRegion());
+    }
+    const nlohmann::json& allRegions = map.at("DERPMap").at("Regions");
+    if (allRegions.empty())
+    {
+        throw std::runtime_error("DERPMap did not provide any regions.");
+    }
+    if (result.DerpRegion() == 0 ||
+        allRegions.find(std::format("{}", result.DerpRegion())) == allRegions.end())
+    {
+        result.DerpRegion(std::stoi(allRegions.begin().key()));
     }
     const nlohmann::json& region =
-        map.at("DERPMap").at("Regions").at(std::format("{}", result.DerpRegion()));
+        allRegions.at(std::format("{}", result.DerpRegion()));
     result.DerpCode(region.value("RegionCode", std::format("derp-{}", result.DerpRegion())));
     result.DerpHost(DerpHost(region));
     const auto [stunHost, stunPort] = StunEndpoint(region);
@@ -770,6 +821,13 @@ bool NetworkMapParser::ApplyUpdate(NetworkConfig& config, const std::string& tex
             if (patch.contains("DERPRegion"))
             {
                 peer->DerpRegion(patch.at("DERPRegion").get<int>());
+                peer->DerpCode({});
+                peer->DerpHost({});
+                ApplyDerpMetadata(*peer, updateRegions);
+            }
+            else if (patch.contains("HomeDERP"))
+            {
+                peer->DerpRegion(patch.at("HomeDERP").get<int>());
                 peer->DerpCode({});
                 peer->DerpHost({});
                 ApplyDerpMetadata(*peer, updateRegions);
