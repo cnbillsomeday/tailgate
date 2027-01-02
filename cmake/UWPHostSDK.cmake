@@ -137,6 +137,7 @@ else()
             -DCMAKE_CXX_FLAGS=-stdlib=libc++
             -DCMAKE_INSTALL_PREFIX=${UWP_HOST_SDK_INSTALL_DIR}
             -DBUILD_TESTING=FALSE
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
     )
     ExternalProject_Add_StepTargets(makepri install)
     set(UWP_MAKEPRI_EXECUTABLE "${UWP_HOST_SDK_INSTALL_DIR}/bin/makepri")

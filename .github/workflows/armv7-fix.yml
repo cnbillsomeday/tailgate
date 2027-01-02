@@ -45,19 +45,11 @@ jobs:
           llvm-${LLVM_VERSION}            \
           ninja-build
 
-    - name: Download CMake
-      env:
-        GH_TOKEN: ${{ github.token }}
+    - name: Download and Extract CMake
       run: |
-        gh release download     \
-          --repo Kitware/CMake  \
-          --pattern 'cmake-*-linux-x86_64.tar.gz'
-
-    - name: Extract CMake
-      run: |
+        curl -fL -o cmake.tar.gz https://github.com/Kitware/CMake/releases/download/v3.31.8/cmake-3.31.8-linux-x86_64.tar.gz
         mkdir -p "${GITHUB_WORKSPACE}/.tools/cmake"
-        tar                                     \
-          -xf cmake-*-linux-x86_64.tar.gz       \
+        tar -xf cmake.tar.gz \
           -C "${GITHUB_WORKSPACE}/.tools/cmake" \
           --strip-components=1
         echo "${GITHUB_WORKSPACE}/.tools/cmake/bin" >> "${GITHUB_PATH}"
@@ -95,7 +87,8 @@ jobs:
           -DUWP_HOST_CLANGXX_EXECUTABLE:FILEPATH="${host_cxx}"  \
           -DTAILGATE_BUILD_LINUX=OFF                            \
           -DTAILGATE_BUILD_TESTS=OFF                            \
-          -DTAILGATE_BUILD_UWP=ON
+          -DTAILGATE_BUILD_UWP=ON                               \
+          -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
 
     - name: Build
       run: |
