@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <deque>
 #include <mutex>
+#include <string>
+#include <vector>
 
 #include <winrt/Windows.Networking.Vpn.h>
 
@@ -26,7 +28,7 @@ public:
     ChannelAdapter(std::shared_ptr<tailgate::base::EventLoop> events,
                    tailgate::base::TimeProvider& time);
     void Open(const winrt::Windows::Networking::Vpn::VpnChannel& channel,
-              const std::string& derpHost,
+              const std::vector<std::string>& derpHosts,
               std::stop_token cancellation);
     void Start(const winrt::Windows::Networking::Vpn::VpnChannel& channel,
                const manager::ChannelPolicy& policy);

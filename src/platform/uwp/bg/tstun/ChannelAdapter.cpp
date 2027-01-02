@@ -106,17 +106,19 @@ ChannelAdapter::ChannelAdapter(std::shared_ptr<tailgate::base::EventLoop> events
 }
 
 void ChannelAdapter::Open(const vpn::VpnChannel& channel,
-                          const std::string& derpHost,
+                          const std::vector<std::string>& derpHosts,
                           std::stop_token cancellation)
 {
     std::string_view stage = "DerpWakeTransport.Prepare";
     try
     {
         m_derpWake.Prepare();
+        // Connect to a reachable wake relay before associating the socket with the VPN
+        // channel, so a failing home relay cannot stall handshake or delivery.
+        stage = "DerpWakeTransport.Connect";
+        m_derpWake.Connect(derpHosts, cancellation);
         stage = "LoopbackTransport.Open";
         m_loopback.Open(channel, m_derpWake.Socket(), cancellation);
-        stage = "DerpWakeTransport.Connect";
-        m_derpWake.Connect(derpHost, cancellation);
     }
     catch (...)
     {

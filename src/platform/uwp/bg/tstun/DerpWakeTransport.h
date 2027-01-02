@@ -6,6 +6,7 @@
 #include <span>
 #include <stop_token>
 #include <string>
+#include <vector>
 
 #include <winrt/Windows.Networking.Sockets.h>
 
@@ -20,7 +21,7 @@ public:
     ~DerpWakeTransport();
     void Prepare();
     [[nodiscard]] winrt::Windows::Networking::Sockets::StreamSocket Socket() const;
-    void Connect(const std::string& host, std::stop_token cancellation);
+    void Connect(const std::vector<std::string>& hosts, std::stop_token cancellation);
     void Start();
     void Receive(std::span<const std::uint8_t> bytes);
     void Close() noexcept;

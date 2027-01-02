@@ -378,7 +378,22 @@ public:
                     m_logger.LogDebug("starting VPN channel");
                     ReportSession(SessionComponent::Platform, SessionEventKind::Connecting);
                     transportAssociationStarted = true;
-                    m_channelAdapter.Open(channel, config.DerpHost(), ConnectionCancellation());
+                    std::vector<std::string> wakeDerpHosts;
+                    if (!config.DerpHost().empty())
+                    {
+                        wakeDerpHosts.push_back(config.DerpHost());
+                    }
+                    for (const auto& peer : config.Peers())
+                    {
+                        const auto& peerHost = peer.DerpHost();
+                        if (!peerHost.empty() &&
+                            std::find(wakeDerpHosts.begin(), wakeDerpHosts.end(), peerHost) ==
+                                wakeDerpHosts.end())
+                        {
+                            wakeDerpHosts.push_back(peerHost);
+                        }
+                    }
+                    m_channelAdapter.Open(channel, wakeDerpHosts, ConnectionCancellation());
                     StartChannel(channel, config);
                     m_networkMonitor.ExcludeAddress(config.SelfAddress());
                     m_underlay.Start(m_networkMonitor.Current(), m_networkInterface);

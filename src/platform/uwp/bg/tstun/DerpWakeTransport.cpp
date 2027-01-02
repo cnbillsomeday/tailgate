@@ -3,6 +3,7 @@
 #include <array>
 #include <chrono>
 #include <condition_variable>
+#include <exception>
 #include <mutex>
 #include <string_view>
 #include <thread>
@@ -29,7 +30,9 @@ namespace sockets = winrt::Windows::Networking::Sockets;
 // Incoming traffic on an associated network socket activates the legacy VPN host.
 // The loopback pulse alone does not reliably do so on build 15035.
 constexpr auto PingInterval = std::chrono::seconds(1);
-constexpr auto IoTimeout = std::chrono::seconds(10);
+constexpr auto ConnectTimeout = std::chrono::seconds(6);
+constexpr auto TlsTimeout = std::chrono::seconds(8);
+constexpr auto AuthTimeout = std::chrono::seconds(8);
 
 } // namespace
 
@@ -125,10 +128,10 @@ sockets::StreamSocket DerpWakeTransport::Socket() const
     return state ? state->Socket : nullptr;
 }
 
-void DerpWakeTransport::Connect(const std::string& host, std::stop_token cancellation)
+void DerpWakeTransport::Connect(const std::vector<std::string>& hosts, std::stop_token cancellation)
 {
     const auto state = GetState();
-    if (!state || host.empty())
+    if (!state || hosts.empty())
     {
         throw winrt::hresult_invalid_argument();
     }
@@ -138,35 +141,72 @@ void DerpWakeTransport::Connect(const std::string& host, std::stop_token cancell
                                            state->Cancellation.request_stop();
                                        });
     const auto stop = state->Cancellation.get_token();
-    const winrt::Windows::Networking::HostName name(winrt::to_hstring(host));
-    std::string_view stage = "TCP connect";
-    try
+
+    // The wake transport only exchanges Ping/Pong frames to keep an associated socket
+    // active, so any reachable DERP node works when the preferred home relay is failing.
+    std::exception_ptr lastError;
+    std::size_t attempts = 0;
+    for (const auto& host : hosts)
     {
-        AwaitOperation(
-            state->Socket.ConnectAsync(name, L"443", sockets::SocketProtectionLevel::PlainSocket),
-            IoTimeout,
-            stop);
-        stage = "TLS upgrade";
-        AwaitOperation(state->Socket.UpgradeToSslAsync(sockets::SocketProtectionLevel::Tls12, name),
-                       IoTimeout,
-                       stop);
-        stage = "DERP authentication";
-        state->Io = std::make_unique<UwpStreamIo>(
-            state->Socket.InputStream(),
-            state->Socket.OutputStream(),
-            StreamIoOptions{.Timeout = IoTimeout, .Cancellation = stop});
-        state->Stream = std::make_unique<VpnCallbackStream>(*state->Io);
-        const auto privateKey = crypto::GeneratePrivateKey();
-        state->Client = std::make_unique<derp::DerpClient>(
-            *state->Stream, privateKey, crypto::X25519PublicFromPrivate(privateKey));
-        state->Client->Connect(host, stop);
-        state->Stream->UseCallbackInput();
+        if (host.empty())
+        {
+            continue;
+        }
+        if (stop.stop_requested() || cancellation.stop_requested())
+        {
+            throw winrt::hresult_aborted();
+        }
+        if (++attempts > 8)
+        {
+            break;
+        }
+        // Use a fresh socket per attempt: reconnecting an already-connected StreamSocket
+        // fails immediately, and cancelling a TLS upgrade can leave the socket unusable.
+        state->Client.reset();
+        state->Stream.reset();
+        state->Io.reset();
+        state->Socket = sockets::StreamSocket();
+
+        std::string_view stage = "TCP connect";
+        try
+        {
+            state->Logger.LogInfo("connecting wake DERP host={}", host);
+            const winrt::Windows::Networking::HostName name(winrt::to_hstring(host));
+            AwaitOperation(
+                state->Socket.ConnectAsync(name, L"443", sockets::SocketProtectionLevel::PlainSocket),
+                ConnectTimeout,
+                stop);
+            stage = "TLS upgrade";
+            AwaitOperation(
+                state->Socket.UpgradeToSslAsync(sockets::SocketProtectionLevel::Tls12, name),
+                TlsTimeout,
+                stop);
+            stage = "DERP authentication";
+            state->Io = std::make_unique<UwpStreamIo>(
+                state->Socket.InputStream(),
+                state->Socket.OutputStream(),
+                StreamIoOptions{.Timeout = AuthTimeout, .Cancellation = stop});
+            state->Stream = std::make_unique<VpnCallbackStream>(*state->Io);
+            const auto privateKey = crypto::GeneratePrivateKey();
+            state->Client = std::make_unique<derp::DerpClient>(
+                *state->Stream, privateKey, crypto::X25519PublicFromPrivate(privateKey));
+            state->Client->Connect(host, stop);
+            state->Stream->UseCallbackInput();
+            state->Logger.LogInfo("wake DERP connected host={}", host);
+            return;
+        }
+        catch (...)
+        {
+            lastError = std::current_exception();
+            state->Logger.LogWarning(
+                "wake DERP {} failed for host={}: {}", stage, host, winrt::to_message());
+        }
     }
-    catch (...)
+    if (lastError)
     {
-        state->Logger.LogError("{} failed: {}", stage, winrt::to_message());
-        throw;
+        std::rethrow_exception(lastError);
     }
+    throw winrt::hresult_invalid_argument();
 }
 
 void DerpWakeTransport::Start()
