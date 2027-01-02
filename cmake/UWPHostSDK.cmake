@@ -112,6 +112,8 @@ else()
             -DMSIX_SAMPLES=FALSE
             -DMSIX_TESTS=FALSE
             -DUSE_VALIDATION_PARSER=TRUE
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
         INSTALL_COMMAND
             ${CMAKE_COMMAND} -E copy_if_different
             "<BINARY_DIR>/bin/makemsix"

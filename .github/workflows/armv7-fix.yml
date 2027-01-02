@@ -46,10 +46,12 @@ jobs:
           ninja-build
 
     - name: Download and Extract CMake
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
-        curl -fL -o cmake.tar.gz https://github.com/Kitware/CMake/releases/download/v3.31.8/cmake-3.31.8-linux-x86_64.tar.gz
+        gh release download --repo Kitware/CMake --pattern 'cmake-*-linux-x86_64.tar.gz'
         mkdir -p "${GITHUB_WORKSPACE}/.tools/cmake"
-        tar -xf cmake.tar.gz \
+        tar -xf cmake-*-linux-x86_64.tar.gz \
           -C "${GITHUB_WORKSPACE}/.tools/cmake" \
           --strip-components=1
         echo "${GITHUB_WORKSPACE}/.tools/cmake/bin" >> "${GITHUB_PATH}"
