@@ -154,7 +154,7 @@ void DerpWakeTransport::Connect(const std::vector<std::string>& hosts, std::stop
         }
         if (stop.stop_requested() || cancellation.stop_requested())
         {
-            throw winrt::hresult_aborted();
+            throw winrt::hresult_canceled();
         }
         if (++attempts > 8)
         {
